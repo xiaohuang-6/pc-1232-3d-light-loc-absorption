@@ -45,19 +45,63 @@
   "problem": "PC-001232",
   "schema": "pc1232-heavy/1",
   "theorem1_absorption_dichotomy": {
-    "covariance_identity_fd_max_err": 1.278883943189868e-10,
+    "covariance_identity_fd_max_err": 1.3086115524529873e-10,
     "covariance_identity_symbolic_residual": "0",
     "diffusive_pseudo_arrest": {
-      "lossless_rho2_min_slope": 2.5414724830856623,
+      "abs_slope_decomposition_at_min": {
+        "t": 1.375,
+        "term_4E_D": 0.8862951959489055,
+        "term_neg4t_cov_D_gamma_a": -1.4912073377317914,
+        "term_neg4t_cov_D_lambda1": -0.008975417356345869,
+        "total_slope": -0.6138875591392322
+      },
+      "lossless_rho2_min_slope": 2.5414724830855913,
+      "lossless_sampled_interval": [
+        0.2,
+        8.0
+      ],
+      "lossless_spectral_escape": {
+        "asymptotic_4Dmin": 0.2,
+        "extended_interval": [
+          0.2,
+          2000.0
+        ],
+        "rho2_min_slope_ext": -0.35910523230555813,
+        "rho2_neg_t_end": 420.72285238384956,
+        "rho2_neg_t_start": 176.74206313327988,
+        "rho2_slope_t1000": 0.19923595029747837,
+        "rho2_slope_t2000": 0.1999995599526403,
+        "rho2_t_min_slope_ext": 254.1746,
+        "slope_t200": -0.19788448727926444,
+        "slope_t200_fd_err": 1.7170642685471194e-10,
+        "tau_escape_scale": 42.66155100730012,
+        "term_4E_D_t200": 1.174078394025463,
+        "term_neg4t_cov_D_lambda1_t200": -1.3719628813047275,
+        "wpr2_min_slope_ext": -0.16478950946292292,
+        "wpr2_neg_t_end": 274.422575,
+        "wpr2_neg_t_start": 133.43667499999998,
+        "wpr2_t200": 135.66268485857182,
+        "wpr2_t_min_slope_ext": 181.431875
+      },
+      "lossless_wpr2_min_slope": 2.2256982847582347,
       "rho2_end": 2.444276359293322,
       "rho2_min_slope": -0.6133738921443216,
       "rho2_peak": 1.4066446098530123,
       "rho2_t_end": 8.0,
+      "rho2_t_min_slope": 1.375,
       "rho2_t_peak": 0.95,
+      "rho2_t_trough": 2.1999999999999997,
+      "rho2_trough": 0.9468840644478768,
+      "sampled_interval": [
+        0.2,
+        8.0
+      ],
       "wpr2_end": 2.3104022691161705,
       "wpr2_min_slope": -0.294050934284171,
-      "wpr2_peak": 0.832050908956987,
-      "wpr2_t_peak": 2.5
+      "wpr2_peak": 0.8186545569912356,
+      "wpr2_t_peak": 0.7,
+      "wpr2_t_trough": 1.4999999999999998,
+      "wpr2_trough": 0.6696951239777349
     },
     "fluorescence_noise_theorem": {
       "alpha_2606": 0.006613944592979755,
@@ -201,10 +245,23 @@
     ],
     "telegrapher_root_residual": "0",
     "telegrapher_toy_t5p3": {
+      "cos_prep_contrast": {
+        "prep_note": "Displacement-prepared E_k(0)!=0, dE_k/dt(0)=0 contrast with linear O(gamma_a/omega_0) term.",
+        "ratio_0p05_over_0p1": 0.45264989630825514,
+        "rel_shift_0p05": 0.03356691647711566,
+        "rel_shift_0p1": 0.07415646562803264,
+        "rel_shift_0p5": 0.813542235518274,
+        "rel_shift_overdamped": -0.49602166563515254,
+        "rho2_gamma0": 1.9851460723880827
+      },
+      "prep_note": "Impulse-prepared 2-mode toy: E_k(t)=exp(-g*t/2)*sin(wd_k*t)/wd_k, omega_0=[1.0,2.5], squared-amplitude weights [1,0.25], mode widths s=[1.0,2.0], evaluated at t=5.3; quadratic O(gamma_a^2/omega_0^2) scaling holds for the modal frequency shift and this even-in-gamma_a preparation, not for general E(0)!=0 initial conditions.",
+      "rel_shift_0p05": -0.00026885876370397546,
       "rel_shift_0p1": -0.0010670970230128426,
       "rel_shift_0p5": -0.02118081498515657,
       "rel_shift_overdamped": -0.0629264974901908,
+      "sin_ratio_0p05_over_0p1": 0.2519534380715254,
       "w2_gamma0": 1.0675558986387397,
+      "w2_gamma0p05": 1.0672688768796468,
       "w2_gamma0p1": 1.0664167129174025,
       "w2_gamma0p5": 1.04494419466336,
       "w2_overdamped_2p2": 1.0003783450624106
@@ -360,6 +417,8 @@
     ],
     "sct_al_22ghz_L_abs_bare_cm": 4.433165112430546,
     "sct_al_22ghz_tau_a_ns": 13.157894736842106,
+    "sct_eval_note": "All 6 rows of sct_slab_runs are evaluated at fixed real Laplace frequency s = 1e-4 ns^-1 (NOT inverted back to time t before forming PR); conclusions about the long-time t -> inf coefficient are reserved for a calculation that inverts the transform first or proves equivalence of normalized profiles.",
+    "sct_eval_s_ns_inv": 0.0001,
     "sct_laplace_shift_max_err": 1.0322895946034873e-80,
     "sct_mesh_check_L8_xi055": {
       "Nz241_w2_det": 6.362795497586859,
@@ -367,6 +426,48 @@
       "rel_diff_det": 0.0010573755102808557,
       "rel_diff_trans": 0.0006992484911214115
     },
+    "sct_s_sensitivity_checks": [
+      {
+        "D_mid_over_s_xi2": 1.0309836250208322,
+        "L_cm": 8.0,
+        "conv_rel": 8.788523915255163e-09,
+        "n_iter": 154,
+        "s_ns_inv": 0.001,
+        "w2_det_sct_w0": 6.366547162733763,
+        "w2_trans_sct_w0": 7.475929356951839,
+        "xi_cm": 0.55
+      },
+      {
+        "D_mid_over_s_xi2": 1.8370990480756795,
+        "L_cm": 8.0,
+        "conv_rel": 9.882714853508876e-09,
+        "n_iter": 201,
+        "s_ns_inv": 1e-05,
+        "w2_det_sct_w0": 6.371225766631966,
+        "w2_trans_sct_w0": 7.4811257145836825,
+        "xi_cm": 0.55
+      },
+      {
+        "D_mid_over_s_xi2": 9.767520884991088,
+        "L_cm": 6.0,
+        "conv_rel": 9.13705383689026e-09,
+        "n_iter": 216,
+        "s_ns_inv": 0.001,
+        "w2_det_sct_w0": 6.032285082921591,
+        "w2_trans_sct_w0": 7.456822971663654,
+        "xi_cm": 1.0
+      },
+      {
+        "D_mid_over_s_xi2": 858.6939682661342,
+        "L_cm": 6.0,
+        "conv_rel": 9.301276297617098e-09,
+        "n_iter": 234,
+        "s_ns_inv": 1e-05,
+        "w2_det_sct_w0": 6.039537929163098,
+        "w2_trans_sct_w0": 7.465101091456257,
+        "xi_cm": 1.0
+      }
+    ],
     "sct_slab_runs": [
       {
         "D_B_cm2_ns": 1.493624421469421,
@@ -521,7 +622,7 @@
     ],
     "sct_stationary_abs_L8_xi055_D_mid_ratio": 0.9603470480020023,
     "sct_stationary_abs_L8_xi055_w2_trans": 7.348329683293308,
-    "sct_stationary_vs_timedomain_note": "Uniform absorption shifts Omega->Omega+i/tau_a in both Eqs. (S1) and (S2): cancels identically in time-domain w^2(t), but introduces finite absorption length sqrt(D*tau_a) in stationary Omega=0 transmission.",
+    "sct_stationary_vs_timedomain_note": "Uniform absorption shifts Omega->Omega+i/tau_a in both Eqs. (S1) and (S2): cancels identically in time-domain w^2(t), whereas at fixed Laplace frequency s (e.g. s=1e-4 ns^-1 vs s=1e-4+1/tau_a ns^-1) it introduces a finite absorption length sqrt(D*tau_a) and lowers the fixed-s width.",
     "sympy_eqS4_transverse_cutoff_qperp_ell": "1/3",
     "sympy_exact_flux_norm": "exp(-u)",
     "sympy_exact_flux_rho2_over_xi2": "2*u",

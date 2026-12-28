@@ -65,10 +65,29 @@ def verify_theorem1(heavy):
     r_pos = sp.sqrt(om0**2 - ga**2 / 4) - sp.I * ga / 2
     if sp.simplify(r_pos**2 + sp.I * ga * r_pos - om0**2) != 0:
         fail("THM1_TELEGRAPHER_ID_FAIL")
-    # Check toy shift values
+    # Check toy shift values AND sin (quadratic) vs cos (linear) initial-condition scaling
     tt = t1["telegrapher_toy_t5p3"]
     if not (abs(tt["rel_shift_0p5"]) > 1e-3 and abs(tt["rel_shift_overdamped"]) > 0.05):
         fail("THM1_TELEGRAPHER_SHIFT_BAD")
+    def _toy_chk(g_val, is_cos, t_val=5.3):
+        vals = []
+        for w in (1.0, 2.5):
+            disc = w * w - 0.25 * g_val * g_val
+            wd = math.sqrt(disc)
+            vals.append(math.cos(wd * t_val) + (0.5 * g_val / wd) * math.sin(wd * t_val) if is_cos else math.sin(wd * t_val) / wd)
+        p1, p2 = vals[0] ** 2, 0.25 * vals[1] ** 2
+        return (p1 * 1.0 + p2 * 4.0) / (p1 + p2)
+    s_ref0, s_ref05, s_ref1 = _toy_chk(0.0, False), _toy_chk(0.05, False), _toy_chk(0.1, False)
+    c_ref0, c_ref05, c_ref1 = _toy_chk(0.0, True), _toy_chk(0.05, True), _toy_chk(0.1, True)
+    sin_rat_ref = (s_ref05 - s_ref0) / (s_ref1 - s_ref0)
+    cos_rat_ref = (c_ref05 - c_ref0) / (c_ref1 - c_ref0)
+    if (
+        abs(tt["sin_ratio_0p05_over_0p1"] - sin_rat_ref) > 1e-9
+        or not (0.2 < tt["sin_ratio_0p05_over_0p1"] < 0.3)
+        or abs(tt["cos_prep_contrast"]["ratio_0p05_over_0p1"] - cos_rat_ref) > 1e-9
+        or not (0.4 < tt["cos_prep_contrast"]["ratio_0p05_over_0p1"] < 0.6)
+    ):
+        fail("THM1_TELEGRAPHER_PREP_RATIO_BAD")
 
     # 2. Spectral-filtering covariance identity (exact symbolic + numeric check)
     t_s, S1, S2, D1, D2, g1, g2 = sp.symbols("t S1 S2 D1 D2 g1 g2", positive=True)
@@ -83,12 +102,30 @@ def verify_theorem1(heavy):
     if not (t1["covariance_identity_fd_max_err"] < 1e-7):
         fail("THM1_COV_FD_ERR_HIGH")
 
-    # 3. Diffusive pseudo-arrest check
+    # 3. Diffusive pseudo-arrest check + lossless [0.2, 8.0] scope + spectral-escape dip at t=200
     pa = t1["diffusive_pseudo_arrest"]
     if not (pa["rho2_min_slope"] < -0.05 and pa["wpr2_min_slope"] < -0.05):
         fail("THM1_PSEUDO_ARREST_MISSING")
-    if not (pa["lossless_rho2_min_slope"] > 0.0):
+    if pa.get("lossless_sampled_interval") != [0.2, 8.0] or not (pa["lossless_rho2_min_slope"] > 0.0):
         fail("THM1_LOSSLESS_NOT_MONOTONIC")
+    if not (0.2 < pa["wpr2_t_peak"] < 2.0 and pa["wpr2_t_peak"] < pa["wpr2_t_trough"]):
+        fail("THM1_WPR2_PEAK_BAD")
+    # Independently recompute exact lossless slope at t = 200 (spectral escape turns it negative!)
+    xs_v = np.linspace(0.0, 1.0, 201)
+    D_v = 0.05 + 0.95 * (xs_v ** 2)
+    S_v = 0.05 + 0.95 * np.exp(-((xs_v - 0.85) / 0.12) ** 2)
+    wt_v = S_v.copy(); wt_v[0] *= 0.5; wt_v[-1] *= 0.5
+    lam1_v = (math.pi ** 2) * D_v / (20.0 ** 2)
+    w_200 = wt_v * np.exp(-lam1_v * 200.0)
+    p_200 = w_200 / np.sum(w_200)
+    mD_200 = float(np.sum(p_200 * D_v))
+    cov_200 = float(np.sum(p_200 * D_v * lam1_v) - mD_200 * float(np.sum(p_200 * lam1_v)))
+    sl0_200_ref = 4.0 * mD_200 - 4.0 * 200.0 * cov_200
+    lse = pa["lossless_spectral_escape"]
+    if abs(lse["slope_t200"] - sl0_200_ref) > 1e-10 or not (lse["slope_t200"] < -0.1):
+        fail("THM1_LOSSLESS_T200_MISMATCH")
+    if not (lse["slope_t200_fd_err"] < 1e-8):
+        fail("THM1_LOSSLESS_T200_FD_HIGH")
 
     # 4. Fluorescence/noise rational formula
     beta, alpha, delta = sp.symbols("beta alpha delta", positive=True)
@@ -183,11 +220,16 @@ def verify_theorem2(heavy):
     sct_runs = t2["sct_slab_runs"]
     if len(sct_runs) != 6:
         fail("THM2_SCT_RUN_COUNT_BAD")
+    if t2.get("sct_eval_s_ns_inv") != 1e-4 or any(r.get("s_ns_inv") != 1e-4 for r in sct_runs):
+        fail("THM2_SCT_S_LABEL_BAD")
     for r in sct_runs:
         if r["conv_rel"] > 1e-6:
             fail(f"THM2_SCT_NOT_CONVERGED: L={r['L_cm']} xi={r['xi_cm']}")
         if not (r["w2_trans_sct_w0"] > 0 and r["w2_det_sct_w0"] > 0):
             fail("THM2_SCT_NONPOSITIVE_W2")
+    ssens = t2.get("sct_s_sensitivity_checks", [])
+    if len(ssens) < 4 or any(r["conv_rel"] > 1e-5 for r in ssens):
+        fail("THM2_SCT_S_SENS_BAD")
 
     # Independent check of L=6, xi=0.55 conv_2606 entry
     c6 = [x for x in t2["conv_2606_checks"] if x["L_cm"] == 6.0 and x["xi_cm"] == 0.55][0]
@@ -369,6 +411,7 @@ def main():
         "thm1_cov_fd_max_err": round(heavy["theorem1_absorption_dichotomy"]["covariance_identity_fd_max_err"], 12),
         "thm1_diff_pseudo_arrest_rho2_min_slope": round(pa["rho2_min_slope"], 6),
         "thm1_diff_pseudo_arrest_wpr2_min_slope": round(pa["wpr2_min_slope"], 6),
+        "thm1_lossless_slope_t200": round(pa["lossless_spectral_escape"]["slope_t200"], 6),
         "thm1_fl_beta_crit_10pct_2606": round(fn["beta_crit_10pct"], 6),
         "thm1_fl_collapse_drop_w2": round(fn["collapse_demo_peak_w2"] - fn["collapse_demo_end_w2"], 4),
         "thm1_ag650_eps_re": round(mats["Ag_650nm_Drude"]["eps_re"], 4),
@@ -378,6 +421,7 @@ def main():
         "thm2_flux_rho2_exact_formula": "2*u",
         "thm2_eqS4_qperp_max_ell": "1/3",
         "thm2_arb_u3_eq2_bias_pct": round(100.0 * t2["arb_80dps_checks"][2]["eq2_rel_bias_vs_exact_flux"], 4),
+        "thm2_sct_eval_s_ns_inv": t2["sct_eval_s_ns_inv"],
         "thm2_sct_L8_xi055_w2_trans_cm2": round(sct_L8["w2_trans_sct_w0"], 6),
         "thm2_sct_L8_xi055_eq2_cm2": round(sct_L8["w2_trans_eq2_2606"], 6),
         "thm2_sct_mesh_rel_trans": float(f"{t2['sct_mesh_check_L8_xi055']['rel_diff_trans']:.4e}"),

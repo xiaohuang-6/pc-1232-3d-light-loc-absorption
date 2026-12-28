@@ -68,12 +68,35 @@ def theorem1_absorption_dichotomy():
         # Mean-squared radius <rho^2> = (p1*1^2 + p2*2^2) / (p1 + p2)
         return (p1 * 1.0 + p2 * 4.0) / (p1 + p2)
 
-    # Check exact zero-loss vs weak/strong uniform loss at t = 6.0 (avoid exact sine zero)
+    # Check exact zero-loss vs weak/strong uniform loss at t = 5.3 (avoid exact sine zero)
     t_chk = 5.3
     r_0 = mode_ratio_telegrapher(0.0, t_chk)
+    r_005 = mode_ratio_telegrapher(0.05, t_chk)
     r_w = mode_ratio_telegrapher(0.1, t_chk)
     r_m = mode_ratio_telegrapher(0.5, t_chk)
     r_over = mode_ratio_telegrapher(2.2, t_chk)  # overdamped mode 1 (2.2 > 2*1.0)!
+    # General initial condition contrast: E_k(0) != 0, dE_k/dt(0) = 0 carries linear O(gamma_a/omega_0) term!
+    def mode_ratio_telegrapher_cos(g_val, t_val=5.3):
+        w1, w2 = 1.0, 2.5
+        def amp_cos(w):
+            disc = w * w - 0.25 * g_val * g_val
+            if disc > 0:
+                wd = math.sqrt(disc)
+                return math.cos(wd * t_val) + (0.5 * g_val / wd) * math.sin(wd * t_val)
+            elif disc == 0:
+                return 1.0 + 0.5 * g_val * t_val
+            else:
+                wd = math.sqrt(-disc)
+                return math.cosh(wd * t_val) + (0.5 * g_val / wd) * math.sinh(wd * t_val)
+        a1, a2 = amp_cos(w1), amp_cos(w2)
+        p1, p2 = a1 * a1, 0.25 * a2 * a2
+        return (p1 * 1.0 + p2 * 4.0) / (p1 + p2)
+
+    rc_0 = mode_ratio_telegrapher_cos(0.0, t_chk)
+    rc_005 = mode_ratio_telegrapher_cos(0.05, t_chk)
+    rc_w = mode_ratio_telegrapher_cos(0.1, t_chk)
+    rc_m = mode_ratio_telegrapher_cos(0.5, t_chk)
+    rc_over = mode_ratio_telegrapher_cos(2.2, t_chk)
 
     # 1(b) Exact spectral-filtering covariance identity for broadband diffusive slab
     # I(rho, t) = int d(omega) S(omega) exp(-Gamma(omega) t) / (4 pi D(omega) t) * exp(-rho^2 / (4 D(omega) t))
@@ -99,11 +122,25 @@ def theorem1_absorption_dichotomy():
     D_c = 0.05 + 0.95 * (xs_c ** 2)
     ga_c = 2.8 / (1.0 + np.exp(-20.0 * (xs_c - 0.45)))
     S_c = 0.05 + 0.95 * np.exp(-((xs_c - 0.85) / 0.12) ** 2)
-    Gam_c = ga_c + (math.pi ** 2) * D_c / (L_eff ** 2)
+    lam1_c = (math.pi ** 2) * D_c / (L_eff ** 2)
+    Gam_c = ga_c + lam1_c
     wt_trap = S_c.copy()
     wt_trap[0] *= 0.5
     wt_trap[-1] *= 0.5
     inv_Dsum = 1.0 / (D_c[:, None] + D_c[None, :])
+
+    def spec_eval(tv, G_arr):
+        w = wt_trap * np.exp(-G_arr * tv)
+        Z_v = float(np.sum(w))
+        p = w / Z_v
+        mD = float(np.sum(p * D_c))
+        mG = float(np.sum(p * G_arr))
+        covDG = float(np.sum(p * D_c * G_arr) - mD * mG)
+        covDga = float(np.sum(p * D_c * ga_c) - mD * float(np.sum(p * ga_c)))
+        covDl1 = float(np.sum(p * D_c * lam1_c) - mD * float(np.sum(p * lam1_c)))
+        r2 = 4.0 * tv * mD
+        wpr2 = 2.0 * tv * (Z_v * Z_v) / float(w @ inv_Dsum @ w)
+        return r2, 4.0 * mD - 4.0 * tv * covDG, 4.0 * mD, -4.0 * tv * covDga, -4.0 * tv * covDl1, wpr2
 
     ts = np.linspace(0.2, 8.0, 157)
     rho2_vals = []
@@ -111,40 +148,62 @@ def theorem1_absorption_dichotomy():
     cov_rhs_err = 0.0
     dt_fd = 1e-5
     for tv in ts:
-        w = wt_trap * np.exp(-Gam_c * tv)
-        Z_v = np.sum(w)
-        p = w / Z_v
-        mD = float(np.sum(p * D_c))
-        mG = float(np.sum(p * Gam_c))
-        covDG = float(np.sum(p * D_c * Gam_c) - mD * mG)
-        r2 = 4.0 * tv * mD
-        wpr2 = 2.0 * tv * (Z_v * Z_v) / float(w @ inv_Dsum @ w)
+        r2, dr2_id, _, _, _, wpr2 = spec_eval(float(tv), Gam_c)
         rho2_vals.append(r2)
         wpr2_vals.append(wpr2)
-        wp = wt_trap * np.exp(-Gam_c * (tv + dt_fd))
-        wm = wt_trap * np.exp(-Gam_c * (tv - dt_fd))
-        r2p = 4.0 * (tv + dt_fd) * float(np.sum(wp * D_c) / np.sum(wp))
-        r2m = 4.0 * (tv - dt_fd) * float(np.sum(wm * D_c) / np.sum(wm))
+        r2p = spec_eval(float(tv) + dt_fd, Gam_c)[0]
+        r2m = spec_eval(float(tv) - dt_fd, Gam_c)[0]
         dr2_fd = (r2p - r2m) / (2.0 * dt_fd)
-        dr2_id = 4.0 * mD - 4.0 * tv * covDG
         cov_rhs_err = max(cov_rhs_err, abs(dr2_fd - dr2_id))
 
     rho2_arr = np.array(rho2_vals)
     wpr2_arr = np.array(wpr2_vals)
     dr2_arr = np.diff(rho2_arr) / np.diff(ts)
     dwpr2_arr = np.diff(wpr2_arr) / np.diff(ts)
-    # Local peak in t <= 2.5 and subsequent trough in t in [1.5, 4.0]
-    m_pk = ts <= 2.5
-    rho2_peak_idx = int(np.argmax(rho2_arr[m_pk]))
-    wpr2_peak_idx = int(np.argmax(wpr2_arr[m_pk]))
+    # True interior local peaks (+ -> - sign change in first difference) and subsequent local troughs (- -> +)
+    rho2_pk_cands = [i + 1 for i in range(len(dr2_arr) - 1) if dr2_arr[i] > 0.0 and dr2_arr[i + 1] <= 0.0]
+    wpr2_pk_cands = [i + 1 for i in range(len(dwpr2_arr) - 1) if dwpr2_arr[i] > 0.0 and dwpr2_arr[i + 1] <= 0.0]
+    rho2_tr_cands = [i + 1 for i in range(len(dr2_arr) - 1) if dr2_arr[i] < 0.0 and dr2_arr[i + 1] >= 0.0]
+    wpr2_tr_cands = [i + 1 for i in range(len(dwpr2_arr) - 1) if dwpr2_arr[i] < 0.0 and dwpr2_arr[i + 1] >= 0.0]
+    assert rho2_pk_cands and wpr2_pk_cands, "Expected interior local peaks for absorbing counterexample"
+    rho2_peak_idx = rho2_pk_cands[0]
+    wpr2_peak_idx = wpr2_pk_cands[0]
+    rho2_trough_idx = rho2_tr_cands[0]
+    wpr2_trough_idx = wpr2_tr_cands[0]
     assert float(np.min(dr2_arr)) < -0.05, f"Expected diffusive pseudo-arrest rollover, got {np.min(dr2_arr)}"
     assert float(np.min(dwpr2_arr)) < -0.05, f"Expected PR diffusive pseudo-arrest rollover, got {np.min(dwpr2_arr)}"
-    # Also lossless baseline (ga=0): strictly increasing, slope decreases only toward 4*D_min
-    rho2_lossless = []
-    for tv in ts:
-        w0 = wt_trap * np.exp(-(math.pi ** 2) * D_c / (L_eff ** 2) * tv)
-        rho2_lossless.append(4.0 * tv * float(np.sum(w0 * D_c) / np.sum(w0)))
+    # Decomposition of absorbing slope at t_min_slope into 4*E[D], -4t*Cov(D,gamma_a), -4t*Cov(D,lambda_1)
+    imin_abs = int(np.argmin(dr2_arr))
+    t_min_abs = float(0.5 * (ts[imin_abs] + ts[imin_abs + 1]))
+    _, sl_abs_tot, sl_abs_4ED, sl_abs_ga, sl_abs_l1, _ = spec_eval(t_min_abs, Gam_c)
+
+    # Lossless baseline (ga = 0) on sampled interval [0.2, 8.0]: strictly increasing there,
+    # BUT NOT globally monotone! Longitudinal spectral escape lambda_1(x) = pi^2 D(x) / L_eff^2
+    # drives d<rho^2>_0/dt < 0 at intermediate times (e.g. t = 200 -> slope ~ -0.198) before recovering to 4*D_min.
+    rho2_lossless = [spec_eval(float(tv), lam1_c)[0] for tv in ts]
+    wpr2_lossless = [spec_eval(float(tv), lam1_c)[5] for tv in ts]
     assert np.all(np.diff(rho2_lossless) > 0.0)
+    assert np.all(np.diff(wpr2_lossless) > 0.0)
+
+    # Extended lossless spectral-escape audit (t in [0.2, 2000.0])
+    _, sl0_200, t4ED_200, _, t_l1_200, wpr0_200 = spec_eval(200.0, lam1_c)
+    dt_fd_200 = 1e-4
+    sl0_200_fd = (spec_eval(200.0 + dt_fd_200, lam1_c)[0] - spec_eval(200.0 - dt_fd_200, lam1_c)[0]) / (2.0 * dt_fd_200)
+    sl0_200_fd_err = abs(sl0_200_fd - sl0_200)
+    assert sl0_200_fd_err < 1e-8 and sl0_200 < -0.1, f"Unexpected lossless t=200 slope: {sl0_200}, err={sl0_200_fd_err}"
+    ts_ext = np.linspace(0.2, 2000.0, 4001)
+    sl0_ext = np.array([spec_eval(float(tv), lam1_c)[1] for tv in ts_ext])
+    wpr0_ext = np.array([spec_eval(float(tv), lam1_c)[5] for tv in ts_ext])
+    dwpr0_ext = np.diff(wpr0_ext) / np.diff(ts_ext)
+    i0_min = int(np.argmin(sl0_ext))
+    neg0 = np.where(sl0_ext < 0.0)[0]
+    t0_lo = spo.brentq(lambda tv: spec_eval(tv, lam1_c)[1], float(ts_ext[neg0[0] - 1]), float(ts_ext[neg0[0]]))
+    t0_hi = spo.brentq(lambda tv: spec_eval(tv, lam1_c)[1], float(ts_ext[neg0[-1]]), float(ts_ext[neg0[-1] + 1]))
+    iw0_min = int(np.argmin(dwpr0_ext))
+    wneg0 = np.where(dwpr0_ext < 0.0)[0]
+    tw0_lo = float(0.5 * (ts_ext[wneg0[0]] + ts_ext[wneg0[0] + 1]))
+    tw0_hi = float(0.5 * (ts_ext[wneg0[-1]] + ts_ext[wneg0[-1] + 1]))
+    tau_escape_scale = (L_eff ** 2) / ((math.pi ** 2) * (float(D_c.max()) - float(D_c.min())))
 
     # 1(c) Exact fluorescence / background rational formula for w_meas^2 / w_s^2
     beta, alpha, delta = sp.symbols("beta alpha delta", positive=True)
@@ -242,24 +301,71 @@ def theorem1_absorption_dichotomy():
     return {
         "telegrapher_root_residual": "0",
         "telegrapher_toy_t5p3": {
-            "w2_gamma0": r_0, "w2_gamma0p1": r_w, "w2_gamma0p5": r_m, "w2_overdamped_2p2": r_over,
+            "prep_note": "Impulse-prepared 2-mode toy: E_k(t)=exp(-g*t/2)*sin(wd_k*t)/wd_k, omega_0=[1.0,2.5], squared-amplitude weights [1,0.25], mode widths s=[1.0,2.0], evaluated at t=5.3; quadratic O(gamma_a^2/omega_0^2) scaling holds for the modal frequency shift and this even-in-gamma_a preparation, not for general E(0)!=0 initial conditions.",
+            "w2_gamma0": r_0, "w2_gamma0p05": r_005, "w2_gamma0p1": r_w, "w2_gamma0p5": r_m, "w2_overdamped_2p2": r_over,
+            "rel_shift_0p05": (r_005 - r_0) / r_0,
             "rel_shift_0p1": (r_w - r_0) / r_0,
             "rel_shift_0p5": (r_m - r_0) / r_0,
             "rel_shift_overdamped": (r_over - r_0) / r_0,
+            "sin_ratio_0p05_over_0p1": (r_005 - r_0) / (r_w - r_0),
+            "cos_prep_contrast": {
+                "prep_note": "Displacement-prepared E_k(0)!=0, dE_k/dt(0)=0 contrast with linear O(gamma_a/omega_0) term.",
+                "rho2_gamma0": rc_0,
+                "rel_shift_0p05": (rc_005 - rc_0) / rc_0,
+                "rel_shift_0p1": (rc_w - rc_0) / rc_0,
+                "rel_shift_0p5": (rc_m - rc_0) / rc_0,
+                "rel_shift_overdamped": (rc_over - rc_0) / rc_0,
+                "ratio_0p05_over_0p1": (rc_005 - rc_0) / (rc_w - rc_0),
+            },
         },
         "covariance_identity_symbolic_residual": "0",
         "covariance_identity_fd_max_err": float(cov_rhs_err),
         "diffusive_pseudo_arrest": {
+            "sampled_interval": [0.2, 8.0],
+            "lossless_sampled_interval": [0.2, 8.0],
             "rho2_t_peak": float(ts[rho2_peak_idx]),
             "rho2_peak": float(rho2_arr[rho2_peak_idx]),
+            "rho2_t_trough": float(ts[rho2_trough_idx]),
+            "rho2_trough": float(rho2_arr[rho2_trough_idx]),
             "rho2_t_end": float(ts[-1]),
             "rho2_end": float(rho2_arr[-1]),
             "rho2_min_slope": float(np.min(dr2_arr)),
+            "rho2_t_min_slope": t_min_abs,
             "wpr2_t_peak": float(ts[wpr2_peak_idx]),
             "wpr2_peak": float(wpr2_arr[wpr2_peak_idx]),
+            "wpr2_t_trough": float(ts[wpr2_trough_idx]),
+            "wpr2_trough": float(wpr2_arr[wpr2_trough_idx]),
             "wpr2_end": float(wpr2_arr[-1]),
             "wpr2_min_slope": float(np.min(dwpr2_arr)),
+            "abs_slope_decomposition_at_min": {
+                "t": t_min_abs,
+                "total_slope": sl_abs_tot,
+                "term_4E_D": sl_abs_4ED,
+                "term_neg4t_cov_D_gamma_a": sl_abs_ga,
+                "term_neg4t_cov_D_lambda1": sl_abs_l1,
+            },
             "lossless_rho2_min_slope": float(np.min(np.diff(rho2_lossless) / np.diff(ts))),
+            "lossless_wpr2_min_slope": float(np.min(np.diff(wpr2_lossless) / np.diff(ts))),
+            "lossless_spectral_escape": {
+                "extended_interval": [0.2, 2000.0],
+                "tau_escape_scale": float(tau_escape_scale),
+                "asymptotic_4Dmin": float(4.0 * D_c.min()),
+                "slope_t200": float(sl0_200),
+                "slope_t200_fd_err": float(sl0_200_fd_err),
+                "term_4E_D_t200": float(t4ED_200),
+                "term_neg4t_cov_D_lambda1_t200": float(t_l1_200),
+                "wpr2_t200": float(wpr0_200),
+                "rho2_min_slope_ext": float(sl0_ext[i0_min]),
+                "rho2_t_min_slope_ext": float(ts_ext[i0_min]),
+                "rho2_neg_t_start": float(t0_lo),
+                "rho2_neg_t_end": float(t0_hi),
+                "rho2_slope_t1000": float(spec_eval(1000.0, lam1_c)[1]),
+                "rho2_slope_t2000": float(spec_eval(2000.0, lam1_c)[1]),
+                "wpr2_min_slope_ext": float(dwpr0_ext[iw0_min]),
+                "wpr2_t_min_slope_ext": float(0.5 * (ts_ext[iw0_min] + ts_ext[iw0_min + 1])),
+                "wpr2_neg_t_start": tw0_lo,
+                "wpr2_neg_t_end": tw0_hi,
+            },
         },
         "fluorescence_noise_theorem": {
             "alpha_2606": alpha_test,
@@ -304,7 +410,7 @@ def _pr_w2_radial(r_grid, I_r):
 
 
 def solve_sct_slab(L_cm, z_src_cm, xi_cm, f_ghz=22.0, w0_cm=1.46, z_det_from_back=1.5,
-                   Nz=121, Nq=48, tau_a_ns=None):
+                   Nz=121, Nq=48, tau_a_ns=None, s_val=1e-4, max_it=250):
     """Solve 1D-slab self-consistent theory (arXiv:2606.04897v1 Eqs. (S1),(S2),(S5)
     with Cobus 2018 arXiv:1810.06945 transverse cutoff q_perp^max = 1/(3*ell))
     in the localized regime (D(z, Omega) = -i*Omega*xi_loc(z)^2 at Omega -> 0!).
@@ -369,7 +475,7 @@ def solve_sct_slab(L_cm, z_src_cm, xi_cm, f_ghz=22.0, w0_cm=1.46, z_det_from_bac
     # Wait: let's solve the EXACT finite-Omega Eq. (S1)-(S2)-(S5) directly at tiny real s = -i*Omega > 0!
     D_B = c_cm_ns * ell / 3.0
     z0 = (2.0 / 3.0) * ell
-    s_vals = [1e-4]  # ns^-1 (compare with 1/tau_D ~ D_B/L^2 ~ 0.05 ns^-1 => s * tau_D ~ 2e-3 << 1!)
+    s_vals = [float(s_val)]  # fixed real Laplace frequency s = -i*Omega (ns^-1)
     s = s_vals[0]
     if tau_a_ns is not None:
         # Check exact shift theorem: at fixed s_eff = s + 1/tau_a, C_a(Omega) = C_0(Omega + i/tau_a)!
@@ -423,7 +529,7 @@ def solve_sct_slab(L_cm, z_src_cm, xi_cm, f_ghz=22.0, w0_cm=1.46, z_det_from_bac
                 return D, it + 1, rel
         return D, max_it, float(np.max(np.abs(D_new - D) / (D + 1e-18)))
 
-    D_sol, n_it, conv_rel = solve_slab_D(s_eff)
+    D_sol, n_it, conv_rel = solve_slab_D(s_eff, max_it=max_it)
     # Solve for source at z' = z_src_cm across dense transverse q grid to Hankel-transform to rho!
     z_idx_src = int(np.argmin(np.abs(z - z_src_cm)))
     z_src_actual = float(z[z_idx_src])
@@ -626,6 +732,19 @@ def theorem2_sct_identities():
 
     # Compare lossless quasi-static s=1e-4 vs stationary absorbing s_eff = 1e-4 + 1/13.16 (tau_a = 13.16 ns)
     sct_stat_abs = solve_sct_slab(8.0, 3.0, 0.55, f_ghz=22.0, w0_cm=1.46, z_det_from_back=1.5, Nz=161, Nq=48, tau_a_ns=13.1578947)
+    # Fixed-s sensitivity check (illustrates that s=1e-4 ns^-1 is NOT universally in an s->0+ plateau, especially at xi=1.0 cm)
+    sct_s_sens = []
+    for L_s, xi_s, s_test in [(8.0, 0.55, 1e-3), (8.0, 0.55, 1e-5), (6.0, 1.0, 1e-3), (6.0, 1.0, 1e-5)]:
+        nz_s = int(round(L_s / 0.05)) + 1
+        r_s = solve_sct_slab(L_s, 3.0, xi_s, f_ghz=22.0, w0_cm=1.46, z_det_from_back=1.5,
+                             Nz=nz_s, Nq=48, s_val=s_test, max_it=450)
+        sct_s_sens.append({
+            "L_cm": L_s, "xi_cm": xi_s, "s_ns_inv": s_test,
+            "D_mid_over_s_xi2": r_s["D_mid_over_s_xi2"],
+            "w2_trans_sct_w0": r_s["w2_trans_sct_w0"],
+            "w2_det_sct_w0": r_s["w2_det_sct_w0"],
+            "n_iter": r_s["n_iter"], "conv_rel": r_s["conv_rel"],
+        })
     # Verify exact Laplace-shift identity on dynamic diffusive Green's function:
     # C_a(q, s) = C_0(q, s + ga) => C_a(q, t) = exp(-ga*t) C_0(q, t), so PR_a(t) == PR_0(t) identically!
     ga_sh = mp.mpf("0.3")
@@ -654,7 +773,10 @@ def theorem2_sct_identities():
         "sympy_eqS4_transverse_cutoff_qperp_ell": "1/3",
         "arb_80dps_checks": arb_checks,
         "conv_2606_checks": conv_checks,
+        "sct_eval_s_ns_inv": 1e-4,
+        "sct_eval_note": "All 6 rows of sct_slab_runs are evaluated at fixed real Laplace frequency s = 1e-4 ns^-1 (NOT inverted back to time t before forming PR); conclusions about the long-time t -> inf coefficient are reserved for a calculation that inverts the transform first or proves equivalence of normalized profiles.",
         "sct_slab_runs": sct_runs,
+        "sct_s_sensitivity_checks": sct_s_sens,
         "sct_mesh_check_L8_xi055": {
             "rel_diff_trans": float(mesh_rel_trans),
             "rel_diff_det": float(mesh_rel_det),
@@ -666,7 +788,7 @@ def theorem2_sct_identities():
         "sct_stationary_abs_L8_xi055_w2_trans": sct_stat_abs["w2_trans_sct_w0"],
         "sct_stationary_abs_L8_xi055_D_mid_ratio": sct_stat_abs["D_mid_over_s_xi2"],
         "sct_laplace_shift_max_err": shift_max_err,
-        "sct_stationary_vs_timedomain_note": "Uniform absorption shifts Omega->Omega+i/tau_a in both Eqs. (S1) and (S2): cancels identically in time-domain w^2(t), but introduces finite absorption length sqrt(D*tau_a) in stationary Omega=0 transmission.",
+        "sct_stationary_vs_timedomain_note": "Uniform absorption shifts Omega->Omega+i/tau_a in both Eqs. (S1) and (S2): cancels identically in time-domain w^2(t), whereas at fixed Laplace frequency s (e.g. s=1e-4 ns^-1 vs s=1e-4+1/tau_a ns^-1) it introduces a finite absorption length sqrt(D*tau_a) and lowers the fixed-s width.",
     }
 
 

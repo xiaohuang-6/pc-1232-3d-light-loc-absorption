@@ -26,12 +26,20 @@ def mutate_json(path, fn):
 
 
 def main():
-    # 0. Verify python3 -O refusal
+    # 0. Verify python3 -O AND PYTHONOPTIMIZE=1 refusal
+    import os
     r_opt = run_verify(REPO, opt=True)
     assert r_opt.returncode != 0 and "python3 -O" in (r_opt.stdout + r_opt.stderr), (
         f"Expected python3 -O refusal, got rc={r_opt.returncode}: {r_opt.stdout} {r_opt.stderr}"
     )
-    print("[PASS 00] python3 -O refused")
+    print("[PASS 00a] python3 -O refused")
+    env_opt = dict(os.environ, PYTHONOPTIMIZE="1")
+    r_env = subprocess.run([sys.executable, "-B", "verify.py"], cwd=REPO, env=env_opt,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    assert r_env.returncode != 0 and "python3 -O" in (r_env.stdout + r_env.stderr), (
+        f"Expected PYTHONOPTIMIZE=1 refusal, got rc={r_env.returncode}: {r_env.stdout} {r_env.stderr}"
+    )
+    print("[PASS 00b] PYTHONOPTIMIZE=1 refused")
 
     tests = [
         ("missing_heavy", lambda d: (d / "data/results_heavy.json").unlink(), "MISSING_FILE"),
@@ -59,6 +67,9 @@ def main():
         ("zenodo_rtilde_tamper", lambda d: mutate_json(d / "data/results_heavy.json", lambda x: x["zenodo_20937859_audit"]["spectra_prominence_sweep"]["prom_0.01"].__setitem__("r_tilde_pooled", 0.999)), "ZENODO_R_TILDE_MISMATCH"),
         ("src_2203_ds_tamper", lambda d: mutate_json(d / "data/results_heavy.json", lambda x: x["primary_source_audit"]["checked_by_calculation"].__setitem__("2203_SI_skin_depth_cryst_Al_20GHz_um", 5.0)), "SRC_2203_DS_MISMATCH"),
         ("src_2408_bev_tamper", lambda d: mutate_json(d / "data/results_heavy.json", lambda x: x["primary_source_audit"]["checked_by_calculation"].__setitem__("2408_Bevington_err_underestimate_factor", 1.0)), "SRC_2408_BEVINGTON_BAD"),
+        ("bad_lossless_t200", lambda d: mutate_json(d / "data/results_heavy.json", lambda x: x["theorem1_absorption_dichotomy"]["diffusive_pseudo_arrest"]["lossless_spectral_escape"].__setitem__("slope_t200", 0.5)), "THM1_LOSSLESS_T200_MISMATCH"),
+        ("bad_telegrapher_prep", lambda d: mutate_json(d / "data/results_heavy.json", lambda x: x["theorem1_absorption_dichotomy"]["telegrapher_toy_t5p3"]["cos_prep_contrast"].__setitem__("ratio_0p05_over_0p1", 0.25)), "THM1_TELEGRAPHER_PREP_RATIO_BAD"),
+        ("bad_sct_s_label", lambda d: mutate_json(d / "data/results_heavy.json", lambda x: x["theorem2_sct_identities"].__setitem__("sct_eval_s_ns_inv", 0.0)), "THM2_SCT_S_LABEL_BAD"),
     ]
 
     rejected = 0
