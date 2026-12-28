@@ -12,7 +12,9 @@ $$\mathrm{PR}(t) = \frac{\left[\int_{\Omega_\perp} I(\boldsymbol{\rho}, t)\,d^2\
 
 For an isotropic Gaussian $I(\boldsymbol{\rho}) \propto \exp(-\rho^2/\sigma^2)$ on $\mathbb{R}^2$, both $w^2 = \sigma^2$ and the mean-squared radius $\langle\rho^2\rangle = \frac{\int \rho^2 I\,d^2\boldsymbol{\rho}}{\int I\,d^2\boldsymbol{\rho}} = \sigma^2$.
 
-### Theorem 1(a) — Exact uniform-loss invariance in scalar diffusion and dynamic SCT
+### Theorem 1(a) — Re-derivation of known uniform-loss invariance in scalar diffusion and dynamic SCT
+
+> **Attribution (known result).** That the time-dependent transverse width of a transmitted beam after a short pulse is independent of spatially uniform absorption was already established by N. Cherroret, S. E. Skipetrov, and B. A. van Tiggelen, *Transverse confinement of waves in 3D random media*, Phys. Rev. E **82**, 056603 (2010), `arXiv:0810.0767` (DOI `10.1103/PhysRevE.82.056603`; abstract: *"For a short incident pulse, the width is independent of absorption"*), and is cited for this property as Ref. (34) in `arXiv:2606.04897v1`. Below we **re-derive** this known result explicitly within the dynamic SCT system to make the exact hypotheses ($\Omega \mapsto \Omega + i/\tau_a$ in both equations, $\gamma_a$-independent $z_0$, causality) explicit as the baseline against which Theorems 1(b)–(d) quantify breakdown.
 
 Consider the dynamic self-consistent theory (SCT) equations in a slab (`arXiv:2606.04897v1`, SM Eqs. (S1)–(S2) and (S5)),
 
@@ -20,7 +22,7 @@ $$[-i\Omega - \nabla\cdot D(\mathbf{r},\Omega)\nabla]\,C(\mathbf{r},\mathbf{r}',
 
 Suppose spatially uniform, frequency-independent absorption with rate $\gamma_a = 1/\tau_a > 0$ enters identically into both the retarded and advanced wave propagators via $\omega \mapsto \omega \pm i/(2\tau_a)$, so that the frequency variable shifts as $\Omega \mapsto \Omega + i/\tau_a$ in both equations (equivalently, Laplace variable $s = -i\Omega \mapsto s + \gamma_a$). Assume the lossless solution $C_0(\mathbf{r},\mathbf{r}', s)$ is analytic in $\operatorname{Re} s > 0$ and causal ($C_0(\mathbf{r},\mathbf{r}', t) = 0$ for $t < 0$).
 
-*Proof.* By substitution, $C_a(\mathbf{r},\mathbf{r}', s) = C_0(\mathbf{r},\mathbf{r}', s + \gamma_a)$ and $D_a(\mathbf{r}, s) = D_0(\mathbf{r}, s + \gamma_a)$ solve the absorbing SCT system identically (including the Robin boundary condition Eq. (S5) whenever $z_0$ is independent of $\gamma_a$). By the Laplace shift theorem,
+*Proof (re-derivation).* By substitution, $C_a(\mathbf{r},\mathbf{r}', s) = C_0(\mathbf{r},\mathbf{r}', s + \gamma_a)$ and $D_a(\mathbf{r}, s) = D_0(\mathbf{r}, s + \gamma_a)$ solve the absorbing SCT system identically (including the Robin boundary condition Eq. (S5) whenever $z_0$ is independent of $\gamma_a$). By the Laplace shift theorem,
 
 $$C_a(\mathbf{r},\mathbf{r}', t) = e^{-\gamma_a t} C_0(\mathbf{r},\mathbf{r}', t) \qquad \forall\, t > 0.$$
 
